@@ -4,11 +4,11 @@ from c import *
 import matplotlib.pyplot as plt
 
 ################# CHAMBER QUALITIES
-V = 1
+V = .02
 At = 0.002027
 As = 0.0065
-S = 1
-Fin = 1
+S = .02
+Fin = 4.4e18
 
 # mag qualities
 U = 500
@@ -23,21 +23,71 @@ def Gamma(p):
 
 
 class state:
-    def __init__(self, params):
+    def __init__(self, initial=[0, 0, 0]):
+        self.y = np.array(initial)
 
-        self.a1 = S / V + kB * T * (2 * alfat * At + 2 * alfas * As + kw) / (
-            2 * V * np.sqrt(2 * np.pi * mN2 * kB * T)
-        )
-        self.a2=kB
+        K = np.sqrt(2 * np.pi * mN2 * kB * T)
+
+        # Pressure coefficients
+        self.a1 = S / V + kB * T * (2 * alfat * At + 2 * alfas * As + kw) / (2 * V * K)
+        self.a2 = kB * T * alfat * At / (V * K)
+        self.a3 = kB * T * alfas * As / (V * K)
+
+        # Target coefficients
+        self.b1 = 2 * alfat / (nt * K)
+        self.b2 = Ii * YN / (e * nt * At)
+
+        # Substrate coefficients
+        self.c1 = 2 * alfas / (ns * K)
+        self.c2 = fs * Ii * YN / (e * ns * As)
+        self.c3 = fs * Ii * Ym / (e * ns * As)
+        self.c4 = fs * Ii * (Ym - Yc - YN) / (e * ns * As)
+
+        # Source term
+        self.q = kB * T * Fin / V
+
+    def step(self, dt):
+        p, Ct, Cs = self.y
+        dp = -self.a1 * p + self.a2 * p * Ct + self.a3 * p * Cs + self.q
+        dCt = self.b1 * p - (self.b1 * p + self.b2) * Ct
+        dCs = self.c1 * p + self.c2 * Ct  +(self.c4 * Ct - self.c1 * p - self.c3) * Cs
+        self.y = self.y + dt * np.array([dp, dCt, dCs])
 
 
 
 
+dt = 1e-5;tf=5
+chamber = state()
+ts = []
+states = []
 
+states.append(chamber.y.copy()), ts.append(0)
 
+for k in range(int(tf/dt)):
+    chamber.step(dt)
+    states.append(chamber.y.copy()), ts.append((k+1)*dt)
 
+states = np.array(states)
 
+fig, ax = plt.subplots(3, 1, sharex=True, figsize=(8, 7))
 
+ax[0].plot(ts, states[:, 0], color="blue")
+ax[0].set_ylabel("Pressure [Pa]")
+
+ax[1].plot(ts, states[:, 1], color="red")
+ax[1].set_ylabel("Tgt coverage")
+
+ax[2].plot(ts, states[:, 2], color="green")
+ax[2].set_ylabel("Sub coverage")
+ax[2].set_xlabel("Time [s]")
+
+for a in ax:
+    a.grid(alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('time.png',dpi=300)
+# plt.show()
+plt.clf()
 
 
 
@@ -53,9 +103,9 @@ class state:
 
 ##### eq analysis
 
-ps=np.linspace(.001,100,100000)
-targets=[]
-subs=[]
+ps = np.linspace(0.001, 100, 100000)
+targets = []
+subs = []
 for k in ps:
 
     G = Gamma(Pa(k))
@@ -75,11 +125,11 @@ for k in ps:
 
 # plt.semilogx(ps/.133322,targets,label="Target Concentrations")
 # plt.semilogx(ps/.133322,subs,label="Substrate Concentrations")
-plt.semilogx(ps*.01,targets,label="Target Concentrations")
-plt.semilogx(ps*.01,subs,label="Substrate Concentrations")
-plt.axvline(.01333,label="10 mTorr")
+plt.semilogx(ps * 0.01, targets, label="Target Concentrations")
+plt.semilogx(ps * 0.01, subs, label="Substrate Concentrations")
+plt.axvline(0.01333, label="10 mTorr")
 plt.xlabel("Pressure (mbar)")
 plt.ylabel("% Coated")
 plt.title("Poison % vs. N2 partial p")
 plt.legend()
-plt.show()
+plt.savefig('steadyAnalysis.png',dpi=300)

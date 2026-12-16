@@ -20,6 +20,6 @@ T = 300  # K
 #### assumption variables
 
 fs = 0.3
-kw = 0.5
+kw = 0.
 
 Pa = lambda x: 0.133322 * x
