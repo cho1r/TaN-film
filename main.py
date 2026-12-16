@@ -56,7 +56,7 @@ class state:
 
 
 
-dt = 1e-5;tf=5
+dt = 1e-5;tf=15
 chamber = state()
 ts = []
 states = []
@@ -65,6 +65,9 @@ states.append(chamber.y.copy()), ts.append(0)
 
 for k in range(int(tf/dt)):
     chamber.step(dt)
+    if k==int((tf/dt)//2):
+
+        chamber.q=0
     states.append(chamber.y.copy()), ts.append((k+1)*dt)
 
 states = np.array(states)
